@@ -492,13 +492,21 @@ class Window(QMainWindow):
 
         group_box = QWidget()
         group_box.setLayout(QVBoxLayout())
+        group_box.layout().setContentsMargins(0, 0, 0, 0)
+        group_box.layout().setSpacing(4)
         group_box.setSizePolicy(
             QSizePolicy.Minimum, QSizePolicy.Maximum)
         base_layout.layout().addWidget(group_box)
 
+        # First row: everything that loads tournament data
+        tournamentRow = QHBoxLayout()
+        tournamentRow.setSpacing(10)
+        group_box.layout().addLayout(tournamentRow)
+
         # Set tournament
         hbox = QHBoxLayout()
-        group_box.layout().addLayout(hbox)
+        hbox.setSpacing(2)
+        tournamentRow.addLayout(hbox, stretch=1)
 
         self.setTournamentBt = QPushButton(
             QApplication.translate("app", "Set tournament"))
@@ -518,10 +526,11 @@ class Window(QMainWindow):
         # Follow startgg user
         if not SettingsManager.Get("general.hide_track_player", False):
             hbox = QHBoxLayout()
-            group_box.layout().addLayout(hbox)
+            hbox.setSpacing(2)
+            tournamentRow.addLayout(hbox, stretch=1)
 
             self.btLoadPlayerSet = QPushButton(
-                QApplication.translate("app", "Load tournament and sets from StartGG user"))
+                QApplication.translate("app", "Load from StartGG user"))
             self.btLoadPlayerSet.setIcon(QIcon("./assets/icons/startgg.svg"))
             self.btLoadPlayerSet.clicked.connect(self.LoadUserSetClicked)
             self.btLoadPlayerSet.setIcon(QIcon("./assets/icons/startgg.svg"))
@@ -544,13 +553,11 @@ class Window(QMainWindow):
             self.UpdateUserSetButton()
         
         # Completed Sets Feature
-        hbox = QHBoxLayout()
-        group_box.layout().addLayout(hbox)
         self.btPullCompletedSets = QPushButton(
-            QApplication.translate("app", "Pull Latest Completed Sets from StartGG"))
+            QApplication.translate("app", "Pull completed sets"))
         self.btPullCompletedSets.setIcon(QIcon("./assets/icons/startgg.svg"))
         self.btPullCompletedSets.clicked.connect(TSHTournamentDataProvider.instance.GetCompletedSets)
-        hbox.addWidget(self.btPullCompletedSets)
+        tournamentRow.addWidget(self.btPullCompletedSets, stretch=1)
         # label_margin = " "*18
         # label = QLabel(
         #     label_margin + QApplication.translate("app", "Time until Completed Sets refresh:") + " ")
@@ -988,11 +995,14 @@ class Window(QMainWindow):
     def UpdateUserSetButton(self):
         provider_name, user_value = self._resolve_user_set_provider()
         if provider_name == "ParryGG":
-            label = QApplication.translate("app", "Load tournament and sets from ParryGG user")
+            label = QApplication.translate("app", "Load from ParryGG user")
+            tooltip = QApplication.translate("app", "Load tournament and sets from ParryGG user")
             self.btLoadPlayerSet.setIcon(QIcon("./assets/icons/parrygg.png"))
         else:
-            label = QApplication.translate("app", "Load tournament and sets from StartGG user")
+            label = QApplication.translate("app", "Load from StartGG user")
+            tooltip = QApplication.translate("app", "Load tournament and sets from StartGG user")
             self.btLoadPlayerSet.setIcon(QIcon("./assets/icons/startgg.svg"))
+        self.btLoadPlayerSet.setToolTip(tooltip)
         if user_value:
             self.btLoadPlayerSet.setText(
                 label + " "
@@ -1011,16 +1021,14 @@ class Window(QMainWindow):
         # Both providers implement GetCompletedSets — enable for either.
         self.btPullCompletedSets.setEnabled(provider_name in ("StartGG", "ParryGG"))
 
-        if provider_name == "StartGG":
-            self.btPullCompletedSets.setText(
-                QApplication.translate("app", "Pull Latest Completed Sets from StartGG"))
-            self.btPullCompletedSets.setIcon(QIcon("./assets/icons/startgg.svg"))
-        elif provider_name == "ParryGG":
-            self.btPullCompletedSets.setText(
+        self.btPullCompletedSets.setText(
+            QApplication.translate("app", "Pull completed sets"))
+        if provider_name == "ParryGG":
+            self.btPullCompletedSets.setToolTip(
                 QApplication.translate("app", "Pull Latest Completed Sets from ParryGG"))
             self.btPullCompletedSets.setIcon(QIcon("./assets/icons/parrygg.png"))
         else:
-            self.btPullCompletedSets.setText(
+            self.btPullCompletedSets.setToolTip(
                 QApplication.translate("app", "Pull Latest Completed Sets from StartGG"))
             self.btPullCompletedSets.setIcon(QIcon("./assets/icons/startgg.svg"))
 

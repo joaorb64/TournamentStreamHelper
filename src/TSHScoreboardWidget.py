@@ -146,9 +146,13 @@ class TSHScoreboardWidget(QWidget):
 
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint)
         self.setLayout(QVBoxLayout())
+        self.layout().setContentsMargins(0, 0, 0, 0)
+        self.layout().setSpacing(0)
 
         self.innerWidget = QWidget()
         self.innerWidget.setLayout(QVBoxLayout())
+        self.innerWidget.layout().setContentsMargins(4, 4, 4, 4)
+        self.innerWidget.layout().setSpacing(2)
 
         self.scrollArea = QScrollArea()
         self.scrollArea.setWidget(self.innerWidget)
@@ -157,67 +161,51 @@ class TSHScoreboardWidget(QWidget):
         self.scrollArea.setStyleSheet(
             "QTabWidget::pane { margin: 0px,0px,0px,0px }")
 
-        self.layout().addWidget(self.scrollArea)
+        self.layout().addWidget(self.scrollArea, stretch=1)
 
+        # Top row: team composition on the left, actions on the right
         topOptions = QWidget()
         topOptions.setLayout(QHBoxLayout())
+        topOptions.layout().setContentsMargins(0, 0, 0, 0)
         topOptions.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Maximum)
 
         self.innerWidget.layout().addWidget(topOptions)
 
-        col = QWidget()
-        col.setLayout(QVBoxLayout())
-        topOptions.layout().addWidget(col)
         self.charNumber = QSpinBox()
-        col.layout().addWidget(QLabel(QApplication.translate("app", "Characters per player")))
-        col.layout().addWidget(self.charNumber)
+        topOptions.layout().addWidget(QLabel(QApplication.translate("app", "Characters per player")))
+        topOptions.layout().addWidget(self.charNumber)
         self.charNumber.valueChanged.connect(self.SetCharacterNumber)
 
-        col = QWidget()
-        col.setLayout(QVBoxLayout())
-        topOptions.layout().addWidget(col)
-        topOptions.layout().addStretch()
+        topOptions.layout().addSpacing(10)
+
         self.playerNumber = QSpinBox()
-        col.layout().addWidget(QLabel(QApplication.translate("app", "Players per team")))
-        col.layout().addWidget(self.playerNumber)
+        topOptions.layout().addWidget(QLabel(QApplication.translate("app", "Players per team")))
+        topOptions.layout().addWidget(self.playerNumber)
         self.playerNumber.valueChanged.connect(self.SetPlayersPerTeam)
 
-        # THUMBNAIL
-        col = QWidget()
-        col.setLayout(QVBoxLayout())
-        col.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Expanding)
-        col.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        topOptions.layout().addWidget(col)
+        topOptions.layout().addStretch()
 
         if not SettingsManager.Get("general.disable_thumbnail_widget", False):
             self.thumbnailBtn = QPushButton(
                 QApplication.translate("app", "Generate Thumbnail") + " ")
             self.thumbnailBtn.setIcon(QIcon('assets/icons/png_file.svg'))
             self.thumbnailBtn.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-            col.layout().addWidget(self.thumbnailBtn, Qt.AlignmentFlag.AlignRight)
-            # self.thumbnailBtn.setPopupMode(QToolButton.InstantPopup)
+            topOptions.layout().addWidget(self.thumbnailBtn)
             self.thumbnailBtn.clicked.connect(self.GenerateThumbnail)
-        
+
         if SettingsManager.Get("bsky_account.enable_bluesky", True):
             self.bskyBtn = QPushButton(
                 QApplication.translate("app", "Post to Bluesky") + " ")
             self.bskyBtn.setIcon(QIcon('assets/icons/bsky.svg'))
             self.bskyBtn.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
-            col.layout().addWidget(self.bskyBtn, Qt.AlignmentFlag.AlignRight)
+            topOptions.layout().addWidget(self.bskyBtn)
             self.bskyBtn.clicked.connect(self.PostToBsky)
-
-        # VISIBILITY
-        col = QWidget()
-        col.setLayout(QVBoxLayout())
-        col.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Expanding)
-        col.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
-        topOptions.layout().addWidget(col)
 
         self.eyeBt = QToolButton()
         self.eyeBt.setIcon(QIcon('assets/icons/eye.svg'))
         self.eyeBt.setSizePolicy(
             QSizePolicy.Maximum, QSizePolicy.Fixed)
-        col.layout().addWidget(self.eyeBt, Qt.AlignmentFlag.AlignRight)
+        topOptions.layout().addWidget(self.eyeBt)
         self.eyeBt.setPopupMode(QToolButton.InstantPopup)
         menu = QMenu()
         self.eyeBt.setMenu(menu)
@@ -251,14 +239,17 @@ class TSHScoreboardWidget(QWidget):
 
         self.columns = QWidget()
         self.columns.setLayout(QHBoxLayout())
+        self.columns.layout().setContentsMargins(0, 0, 0, 0)
         self.innerWidget.layout().addWidget(self.columns)
 
+        # Bottom bar: outside the scroll area, so it's always visible
         bottomOptions = QWidget()
         bottomOptions.setLayout(QVBoxLayout())
-        bottomOptions.layout().setContentsMargins(0, 0, 0, 0)
+        bottomOptions.layout().setContentsMargins(4, 2, 4, 2)
+        bottomOptions.layout().setSpacing(2)
         bottomOptions.setSizePolicy(QSizePolicy.Minimum, QSizePolicy.Maximum)
 
-        self.innerWidget.layout().addWidget(bottomOptions)
+        self.layout().addWidget(bottomOptions)
 
         if SettingsManager.Get("bsky_account.enable_bluesky", True):
             self.streamUrl = QHBoxLayout()
@@ -272,34 +263,40 @@ class TSHScoreboardWidget(QWidget):
             self.streamUrlTextBox.editingFinished.emit()
             bottomOptions.layout().addLayout(self.streamUrl)
 
+        # All set-loading buttons share one row
+        setButtons = QHBoxLayout()
+        setButtons.setSpacing(10)
+        bottomOptions.layout().addLayout(setButtons)
+
         self.btSelectSet = QPushButton(
             QApplication.translate("app", "Load set"))
         self.btSelectSet.setIcon(QIcon("./assets/icons/list.svg"))
         self.btSelectSet.setEnabled(False)
-        bottomOptions.layout().addWidget(self.btSelectSet)
+        setButtons.addWidget(self.btSelectSet)
         self.btSelectSet.clicked.connect(self.signals.SetSelection.emit)
 
-        hbox = QHBoxLayout()
-        bottomOptions.layout().addLayout(hbox)
-
         self.btLoadStationSet = QPushButton(
+            QApplication.translate("app", "Track stream/station"))
+        self.btLoadStationSet.setToolTip(
             QApplication.translate("app", "Track sets from a stream or station"))
         self.btLoadStationSet.setIcon(QIcon("./assets/icons/station.svg"))
-        hbox.addWidget(self.btLoadStationSet)
+        setButtons.addWidget(self.btLoadStationSet)
         self.btLoadStationSet.clicked.connect(
             self.signals.StationSelection.emit)
 
-        hbox = QHBoxLayout()
-        bottomOptions.layout().addLayout(hbox)
-
         if self.scoreboardNumber <= 1 and not SettingsManager.Get("general.hide_track_player", False) :
+            # The button and its options gear stay close together
+            playerSetButtons = QHBoxLayout()
+            playerSetButtons.setSpacing(2)
+            setButtons.addLayout(playerSetButtons)
+
             self.btLoadPlayerSet = QPushButton("Load player set")
             self.btLoadPlayerSet.setIcon(
                 QIcon("./assets/icons/person_search.svg"))
             self.btLoadPlayerSet.setEnabled(False)
             self.btLoadPlayerSet.clicked.connect(
                 self.signals.UserSetSelection.emit)
-            hbox.addWidget(self.btLoadPlayerSet)
+            playerSetButtons.addWidget(self.btLoadPlayerSet)
             TSHTournamentDataProvider.instance.signals.user_updated.connect(
                 self.UpdateUserSetButton)
             TSHTournamentDataProvider.instance.signals.tournament_changed.connect(
@@ -312,7 +309,7 @@ class TSHScoreboardWidget(QWidget):
                 QIcon("./assets/icons/settings.svg"))
             self.btLoadPlayerSetOptions.clicked.connect(
                 self.LoadUserSetOptionsClicked)
-            hbox.addWidget(self.btLoadPlayerSetOptions)
+            playerSetButtons.addWidget(self.btLoadPlayerSetOptions)
 
         self.remoteScoreboardLabel = QApplication.translate(
                 "app", "Open {0} in a browser to edit the scoreboard remotely."
@@ -388,8 +385,9 @@ class TSHScoreboardWidget(QWidget):
 
         self.team1column.findChild(QHBoxLayout, "horizontalLayout_2").layout().insertWidget(0, colorGroup1)
         self.team1column.findChild(QScrollArea).setWidget(QWidget())
-        self.team1column.findChild(
-            QScrollArea).widget().setLayout(QVBoxLayout())
+        playersLayout = QVBoxLayout()
+        playersLayout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.team1column.findChild(QScrollArea).widget().setLayout(playersLayout)
 
         for c in self.team1column.findChildren(QLineEdit):
             c.editingFinished.connect(
@@ -450,8 +448,9 @@ class TSHScoreboardWidget(QWidget):
         self.team2column.findChild(QHBoxLayout, "horizontalLayout_2").layout().insertWidget(0, colorGroup2)
 
         self.team2column.findChild(QScrollArea).setWidget(QWidget())
-        self.team2column.findChild(
-            QScrollArea).widget().setLayout(QVBoxLayout())
+        playersLayout = QVBoxLayout()
+        playersLayout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.team2column.findChild(QScrollArea).widget().setLayout(playersLayout)
 
         for c in self.team2column.findChildren(QLineEdit):
             c.editingFinished.connect(
