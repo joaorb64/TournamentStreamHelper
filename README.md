@@ -7,6 +7,17 @@ A Stream helper for fighting game tournaments!
             alt="Discord">
     </a>
 
+## Running
+
+Download the source zip of the [latest release](https://github.com/joaorb64/TournamentStreamHelper/releases/latest), extract it, and start:
+
+- **Windows:** `TSH.bat`
+- **Linux / macOS:** `./TSH.sh`
+
+Nothing needs to be installed. The first start downloads [uv](https://docs.astral.sh/uv/), Python and the packages into the program's folder, so it needs an internet connection and takes a few minutes. Updates can be installed from inside the program.
+
+If the window doesn't open on Windows, run `TSH.bat --console` to see the error.
+
 # REFER TO THE WIKI FOR SETUP AND USAGE
 
 https://github.com/joaorb64/TournamentStreamHelper/wiki
