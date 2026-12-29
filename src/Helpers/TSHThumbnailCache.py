@@ -4,7 +4,7 @@ import os
 from qtpy.QtCore import QSize, Qt
 from qtpy.QtGui import QIcon, QImageReader
 
-CACHE_DIR = "./tmp/thumbnails"
+CACHE_DIR = "./user_data/cache/thumbnails"
 
 
 def cached_icon(path: str, size: int = 64) -> QIcon:
