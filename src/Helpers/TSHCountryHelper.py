@@ -106,7 +106,7 @@ class TSHCountryHelper(QObject):
         """Fills countries and cities. The source file is huge and slow to
         process, so the result is cached until it or the languages change."""
         source = "./assets/countries+states+cities.json"
-        cache = "./tmp/countries_cache.json"
+        cache = "./user_data/cache/countries.json"
         # By content: the file is downloaded again every 12h, usually unchanged
         with open(source, 'rb') as f:
             digest = hashlib.md5(f.read()).hexdigest()
@@ -128,7 +128,7 @@ class TSHCountryHelper(QObject):
         TSHCountryHelper.ParseCountryData(source)
 
         try:
-            os.makedirs("./tmp", exist_ok=True)
+            os.makedirs("./user_data/cache", exist_ok=True)
             with open(cache + ".part", 'wb') as f:
                 f.write(orjson.dumps({
                     "key": key,
