@@ -942,7 +942,8 @@ class Window(QMainWindow):
                     path_error,
                 )
 
-        TSHCountryHelper.LoadCountries()
+        # Already loaded on import: just tell the widgets that exist by now
+        TSHCountryHelper.signals.countriesUpdated.emit()
         self.settingsWindow.UiMounted()
         # self.layoutOptions.UiMounted()
         TSHTournamentDataProvider.instance.UiMounted()
