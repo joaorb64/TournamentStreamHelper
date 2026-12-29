@@ -64,3 +64,8 @@ assets/controller/*
 assets/*_tmp
 layout_*
 venv
+.tools/
+.venv/
+backup_before_update/
+installed_files.json
+update_download/

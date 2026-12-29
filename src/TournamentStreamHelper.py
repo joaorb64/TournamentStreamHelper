@@ -17,7 +17,6 @@ import os
 import unicodedata
 import socket
 import sys
-import atexit
 import time
 import qtpy
 from qtpy.QtGui import *
@@ -147,6 +146,7 @@ from src.TSHAssetDownloader import TSHAssetDownloader
 from src.TSHAboutWidget import TSHAboutWidget
 from .TSHScoreboardStageWidget import TSHScoreboardStageWidget
 from src.TSHWebServer import WebServer
+from src import TSHUpdater
 # autopep8: on
 
 def DownloadLayoutsOnBoot():
@@ -198,103 +198,6 @@ def generate_restart_messagebox(main_txt):
         main_txt + "\n" + QApplication.translate("app", "The program will now close."))
     messagebox.finished.connect(QApplication.exit)
     return (messagebox)
-
-
-def UpdateProcedure():
-    """
-        Update Procedure -- backup layouts, register extraction on program close
-    """
-
-    try:
-        # Backup layouts
-        os.rename(
-            "./layout", f"./layout_backup_{str(time.time())}")
-
-        # Register update extraction on program close
-        atexit.register(ExtractUpdate)
-
-        messagebox = generate_restart_messagebox(
-            QApplication.translate(
-                "app", "Update download complete. The program will extract the update upon closing.")
-            + "\n\n"
-            + QApplication.translate(
-                "app", "Please ensure the layout folder or its contents aren't open in another application before closing this window.")
-            + "\n"
-        )
-
-        messagebox.exec()
-    except Exception as e:
-        # Layout folder backups failed
-        logger.error(traceback.format_exc())
-
-        buttonReply = QDialog()
-        buttonReply.setWindowTitle(
-            QApplication.translate("app", "Warning"))
-        vbox = QVBoxLayout()
-        buttonReply.setLayout(vbox)
-
-        buttonReply.layout().addWidget(
-            QLabel(QApplication.translate(
-                "updater",
-                "Error while backing up the layout folder:")
-            )
-        )
-        buttonReply.layout().addWidget(QLabel(str(e)))
-
-        hbox = QHBoxLayout()
-        vbox.addLayout(hbox)
-
-        btRetry = QPushButton(
-            QApplication.translate("updater", "Retry"))
-        hbox.addWidget(btRetry)
-        btCancel = QPushButton(
-            QApplication.translate("updater", "Cancel"))
-        hbox.addWidget(btCancel)
-
-        btRetry.clicked.connect(lambda: [
-            buttonReply.close(),
-            UpdateProcedure()
-        ])
-
-        btCancel.clicked.connect(
-            lambda: buttonReply.close()
-        )
-
-        buttonReply.exec()
-
-
-def ExtractUpdate():
-    try:
-        updateLog = []
-        with zipfile.ZipFile("update.zip", "r") as z:
-            # backup exe
-            os.rename("./TSH.exe", "./TSH_old.exe")
-
-            for filename in z.namelist():
-                if "/" in filename:
-                    fullname = filename.split("/", 1)[1]
-                    if fullname.endswith("/"):
-                        updateLog.append(f"Create directory {fullname}")
-                        try:
-                            os.makedirs(os.path.dirname(fullname), exist_ok=True)
-                        except Exception:
-                            updateLog.append(f"Failed to create {filename} - {traceback.format_exc()}")
-                    else:
-                        updateLog.append(f"Extract {filename} -> {fullname}")
-                        try:
-                            z.extract(filename, path=os.path.dirname(fullname))
-                        except Exception:
-                            updateLog.append(f"Failed to extract {filename} - {traceback.format_exc()}")
-
-            try:
-                with open("assets/update_log.txt", "w") as f:
-                    f.writelines(updateLog)
-            except:
-                logger.error(traceback.format_exc())
-
-        os.remove("update.zip")
-    except Exception as e:
-        logger.error(traceback.format_exc())
 
 
 def remove_accents_lower(input_str):
@@ -1154,85 +1057,36 @@ class Window(QMainWindow):
             self.LoadGameAssets(game)
 
     def CheckForUpdates(self, silent=False):
-        release = None
-        versions = None
-
         try:
-            response = requests.get(
-                "https://api.github.com/repos/joaorb64/TournamentStreamHelper/releases/latest")
-            release = orjson.loads(response.text)
+            current = json.load(
+                open(TSHResolve('./assets/versions.json'), encoding='utf-8')).get("program", "0.0")
+            releases = TSHUpdater.newer_releases(current)
         except Exception as e:
+            logger.error(traceback.format_exc())
             if silent == False:
-                messagebox = QMessageBox()
-                messagebox.setWindowTitle(
-                    QApplication.translate("app", "Warning"))
-                messagebox.setText(
+                QMessageBox.warning(
+                    self, QApplication.translate("app", "Warning"),
                     QApplication.translate("app", "Failed to fetch version from github:")+"\n"+str(e))
-                messagebox.exec()
+            return
 
-        try:
-            versions = json.load(
-                open(TSHResolve('./assets/versions.json'), encoding='utf-8'))
-        except Exception as e:
-            logger.error("Local version file not found")
-
-        if versions and release:
-            myVersion = versions.get("program", "0.0")
-            currVersion = release.get("tag_name", "0.0")
-
+        if not releases:
             if silent == False:
-                if myVersion < currVersion:
-                    buttonReply = QDialog(self)
-                    buttonReply.setWindowTitle(
-                        QApplication.translate("app", "Updater"))
-                    buttonReply.setWindowModality(Qt.WindowModal)
-                    vbox = QVBoxLayout()
-                    buttonReply.setLayout(vbox)
-
-                    buttonReply.layout().addWidget(
-                        QLabel(QApplication.translate("app", "New version available:")+" "+myVersion+" → "+currVersion))
-                    buttonReply.layout().addWidget(QLabel(release["body"]))
-                    buttonReply.layout().addWidget(QLabel(
-                        QApplication.translate("app", "Update to latest version?")+"\n\n"+QApplication.translate("app", "NOTE: This will open a new tab in your browser and close TournamentStreamHelper.")))
-
-                    hbox = QHBoxLayout()
-                    vbox.addLayout(hbox)
-
-                    btUpdate = QPushButton(
-                        QApplication.translate("app", "Update"))
-                    hbox.addWidget(btUpdate)
-                    btCancel = QPushButton(
-                        QApplication.translate("app", "Cancel"))
-                    hbox.addWidget(btCancel)
-
-                    buttonReply.show()
-
-                    def Update(): # Opens the releases page in the web browser
-                        latest_release_url = "https://github.com/joaorb64/TournamentStreamHelper/releases/latest"
-                        QDesktopServices.openUrl(QUrl(latest_release_url))
-                        QCoreApplication.quit()
-
-                    btUpdate.clicked.connect(Update)
-                    btCancel.clicked.connect(lambda: buttonReply.close())
-                else:
-                    messagebox = QMessageBox()
-                    messagebox.setWindowTitle(
-                        QApplication.translate("app", "Info"))
-                    messagebox.setText(
-                        QApplication.translate("app", "You're already using the latest version"))
-                    messagebox.exec()
-            else:
-                if myVersion < currVersion:
-                    baseIcon = QPixmap(
-                        QImage("assets/icons/menu.svg").scaled(32, 32))
-                    updateIcon = QImage(
-                        "./assets/icons/update_circle.svg").scaled(12, 12)
-                    p = QPainter(baseIcon)
-                    p.drawImage(QPoint(20, 0), updateIcon)
-                    p.end()
-                    self.optionsBt.setIcon(QIcon(baseIcon))
-                    self.updateAction.setText(
-                        QApplication.translate("app", "Check for updates") + " " + QApplication.translate("punctuation", "[") + QApplication.translate("app", "Update available!") + QApplication.translate("punctuation", "]"))
+                QMessageBox.information(
+                    self, QApplication.translate("app", "Info"),
+                    QApplication.translate("app", "You're already using the latest version"))
+        elif silent == False:
+            TSHUpdater.UpdateDialog(current, releases, self).show()
+        else:
+            baseIcon = QPixmap(
+                QImage("assets/icons/menu.svg").scaled(32, 32))
+            updateIcon = QImage(
+                "./assets/icons/update_circle.svg").scaled(12, 12)
+            p = QPainter(baseIcon)
+            p.drawImage(QPoint(20, 0), updateIcon)
+            p.end()
+            self.optionsBt.setIcon(QIcon(baseIcon))
+            self.updateAction.setText(
+                QApplication.translate("app", "Check for updates") + " " + QApplication.translate("punctuation", "[") + QApplication.translate("app", "Update available!") + QApplication.translate("punctuation", "]"))
 
     # Checks for asset updates after game assets are loaded
     # If updates are available, edit QAction icon

@@ -1,0 +1,48 @@
+[project]
+name = "tournament-stream-helper"
+# The program's version is in assets/versions.json
+version = "0"
+requires-python = "==3.12.*"
+dependencies = [
+    "arabic_buckwalter_transliteration",
+    "asyncio",
+    "atproto",
+    "chardet",
+    "charset-normalizer==3.4.1",
+    "cutlet",
+    "deepdiff==8.1.1",
+    "Flask",
+    "flask-cors",
+    "flask-socketio",
+    "grpcio",
+    "koroman==1.0.14",
+    "loguru==0.7.3",
+    "msgpack==1.1.0",
+    "orjson",
+    "packaging",
+    "parrygg>=0.1.6",
+    "Pillow",
+    "py7zr",
+    "pycountry",
+    "pynput==1.7.7",
+    "PyQt6",
+    "PyQtDarkThemeCglb",
+    "pypinyin",
+    "python-dateutil==2.9.0",
+    "python-dotenv",
+    "qasync==0.27.1",
+    "qtpy",
+    "requests",
+    "simple_websocket",
+    "termcolor==2.5.0",
+    "tqdm==2.2.3",
+    "tzdata",
+    "unidic-lite",
+    "zstd==1.5.7.3",
+    # pynput needs evdev on Linux, which only ships as source: use the prebuilt one
+    "evdev-binary; sys_platform == 'linux'",
+]
+
+[tool.uv]
+package = false
+override-dependencies = ["evdev; sys_platform == 'never'"]
