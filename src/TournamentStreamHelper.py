@@ -143,6 +143,7 @@ from .SettingsManager import SettingsManager
 from .Helpers.TSHCountryHelper import TSHCountryHelper
 from .Helpers.TSHControllerHelper import TSHControllerHelper
 from .TSHScoreboardManager import TSHScoreboardManager
+from .Helpers.TSHMemoryHelper import trim as trim_memory
 from src.TSHAssetDownloader import TSHAssetDownloader
 from src.TSHAboutWidget import TSHAboutWidget
 from .TSHScoreboardStageWidget import TSHScoreboardStageWidget
@@ -885,6 +886,12 @@ class Window(QMainWindow):
                 mods_reload_mode=True,
             )
         )
+
+        # Loading images leaves a lot of freed memory behind: give it back once
+        # the loading threads are likely done
+        TSHGameAssetManager.instance.signals.onLoad.connect(
+            lambda: QTimer.singleShot(10000, trim_memory))
+        QTimer.singleShot(10000, trim_memory)
 
         pre_base_layout.addLayout(base_layout)
         hbox.addWidget(self.gameSelect)
