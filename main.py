@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+import os
+import sys
+
+# Under Wayland, GNOME draws no title bar for Qt and only shows the icon of apps that install a
+# menu entry. Through XWayland it does both. Must be set before src creates the application.
+if sys.platform.startswith("linux"):
+    os.environ.setdefault("QT_QPA_PLATFORM", "xcb;wayland")
+
 import src
 import multiprocessing
 import signal
-import sys
-import os
 import asyncio
 from qasync import QEventLoop
 os.environ["QT_API"] = "PyQt6"
