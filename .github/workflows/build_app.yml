@@ -29,14 +29,13 @@ jobs:
         run: echo "branch=${GITHUB_REF#refs/heads/}" >> $GITHUB_OUTPUT
         id: extract_branch
 
-      - name: Install Python dependencies
-        run: pip install -r ./dependencies/requirements.txt pyside6
+      - uses: astral-sh/setup-uv@v6
 
       - name: Generate locale files
         run: |
-          pyside6-lrelease -version
-          python3 ./src/i18n/gen_translation_files.py
-          python3 ./src/i18n/gen_translation_binaries.py
+          uv run --frozen --with pyside6 pyside6-lrelease -version
+          uv run --frozen --with pyside6 python ./src/i18n/gen_translation_files.py
+          uv run --frozen --with pyside6 python ./src/i18n/gen_translation_binaries.py
 
       - name: Commit files
         run: |
@@ -96,55 +95,45 @@ jobs:
         name: frontend-build
         path: stage_strike_app/build
 
-  build:
+  commit_build:
     needs: ['build_locale', 'build_frontend']
-    name: Generate Windows Release
-    runs-on: ${{ matrix.os }}
+    name: Commit frontend and contributors
+    runs-on: ubuntu-latest
     if: ${{ github.ref == 'refs/heads/main' || startsWith( github.ref, 'refs/heads/feature/' ) || startsWith( github.ref, 'refs/heads/fix/' ) }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ["windows-latest"]
 
     steps:
       - uses: actions/checkout@v4
         with:
           lfs: true
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
-
-      - name: Download frontend build
-        uses: actions/download-artifact@v5
-        with:
-          artifact-ids: ${{ needs.build_frontend.outputs.frontend-build }}
+      - uses: astral-sh/setup-uv@v6
 
       - name: Extract branch name
         shell: bash
         run: echo "branch=${GITHUB_REF#refs/heads/}" >> $GITHUB_OUTPUT
         id: extract_branch
 
-      - name: Install Python dependencies
-        run: pip install -r .\dependencies\requirements.txt pyinstaller
+      - name: Get the locale files committed above
+        run: git pull origin "${{ steps.extract_branch.outputs.branch }}"
 
-      - name: Generate TSH Windows executable
-        run: |
-          git pull origin main
-          git checkout main
-          set PYTHONUTF8=1
-          chcp 65001
-          set PYTHONIOENCODING=utf-8
-          python .\scripts\gen_contributors.py
-          pyinstaller --noconfirm .\dependencies\tsh.spec
-          copy dist\TSH.exe TSH.exe
+      - name: Download frontend build
+        uses: actions/download-artifact@v5
+        with:
+          artifact-ids: ${{ needs.build_frontend.outputs.frontend-build }}
+          path: stage_strike_app/build
+
+      - name: Generate the contributor list
+        run: uv run --no-project --with requests python ./scripts/gen_contributors.py
 
       - name: Commit files
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add TSH.exe
-          git add 'stage_strike_app/build'
-          git commit -m "Update exe and frontend" -a
+          git add assets/contributors.txt stage_strike_app/build
+          if ! git diff --cached --quiet; then
+            git commit -m "Update frontend"
+          else
+            echo "No changes to commit"
+          fi
 
       - name: Push changes
         uses: ad-m/github-push-action@master

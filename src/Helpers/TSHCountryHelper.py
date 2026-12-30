@@ -1,3 +1,4 @@
+import hashlib
 import re
 import sys
 import unicodedata
@@ -29,7 +30,6 @@ class TSHCountryHelperSignals(QObject):
 class TSHCountryHelper(QObject):
     instance: "TSHCountryHelper" = None
 
-    countries_json = {}
     countries = {}
     cities = {}
     countryModel = None
@@ -73,6 +73,9 @@ class TSHCountryHelper(QObject):
         logger.info("data_countries file updated.")
 
     def remove_accents_lower(input_str):
+        # Most city names are plain ASCII: no accents to strip
+        if input_str.isascii():
+            return input_str.lower()
         nfkd_form = unicodedata.normalize('NFKD', input_str)
         return u"".join([c for c in nfkd_form if not unicodedata.combining(c)]).lower()
 
@@ -99,68 +102,117 @@ class TSHCountryHelper(QObject):
         
         return data
 
+    def LoadCountryData():
+        """Fills countries and cities. The source file is huge and slow to
+        process, so the result is cached until it or the languages change."""
+        source = "./assets/countries+states+cities.json"
+        cache = "./user_data/cache/countries.json"
+        # By content: the file is downloaded again every 12h, usually unchanged
+        with open(source, 'rb') as f:
+            digest = hashlib.md5(f.read()).hexdigest()
+        key = [1, digest,
+               TSHLocaleHelper.programLocale, TSHLocaleHelper.exportLocale]
+
+        try:
+            with open(cache, 'rb') as f:
+                cached = orjson.loads(f.read())
+            if cached["key"] == key:
+                TSHCountryHelper.countries = cached["countries"]
+                TSHCountryHelper.cities = cached["cities"]
+                return
+        except (OSError, ValueError, KeyError):
+            pass
+
+        TSHCountryHelper.countries = {}
+        TSHCountryHelper.cities = {}
+        TSHCountryHelper.ParseCountryData(source)
+
+        try:
+            os.makedirs("./user_data/cache", exist_ok=True)
+            with open(cache + ".part", 'wb') as f:
+                f.write(orjson.dumps({
+                    "key": key,
+                    "countries": TSHCountryHelper.countries,
+                    "cities": TSHCountryHelper.cities
+                }))
+            os.replace(cache + ".part", cache)
+        except (OSError, TypeError):
+            logger.error(traceback.format_exc())
+
+    def ParseCountryData(source):
+        f = open(source, 'r', encoding='utf-8')
+        countries_json = orjson.loads(f.read())
+
+        # Setup countries - states
+        for c in countries_json:
+            try:
+                # Load display name
+                display_name = c.get("name")
+
+                if c.get("translations", {}):
+                    locale = TSHLocaleHelper.programLocale
+                    if locale.replace("_", "-") in c.get("translations", {}):
+                        display_name = c.get("translations", {})[locale.replace(
+                            "_", "-")]
+                    elif re.split("-|_", locale)[0] in c.get("translations", {}):
+                        display_name = c.get("translations", {})[re.split(
+                            "-|_", locale)[0]]
+
+                # Load display name
+                export_name = c["name"]
+
+                if c.get("translations", {}):
+                    locale = TSHLocaleHelper.exportLocale
+                    if locale.replace("_", "-") in c.get("translations", {}):
+                        export_name = c.get("translations", {})[locale.replace(
+                            "_", "-")]
+                    elif re.split("-|_", locale)[0] in c.get("translations", {}):
+                        export_name = c.get("translations", {})[re.split(
+                            "-|_", locale)[0]]
+
+                ccode = c.get("iso2") if not c.get("iso2").isdigit() else "".join([
+                    word[0] for word in re.split(r'\s+|-', c.get("name"))])
+
+                TSHCountryHelper.countries[c["iso2"]] = {
+                    "name": export_name,
+                    "display_name": display_name,
+                    "en_name": c.get("name"),
+                    "code": ccode,
+                    "latitude": c.get("latitude"),
+                    "longitude": c.get("longitude"),
+                    "states": {}
+                }
+
+                for s in c.get("states", []):
+                    if s.get("iso2") is None:
+                        continue
+
+                    scode = s.get("iso2")
+
+                    TSHCountryHelper.countries[c["iso2"]]["states"][s["iso2"]] = {
+                        "name": s.get("name"),
+                        "code": scode,
+                        "original_code": s.get("iso2"),
+                        "latitude": s.get("latitude"),
+                        "longitude": s.get("longitude"),
+                    }
+            except:
+                pass
+
+        # Setup cities - states for reverse search
+        for country in countries_json:
+            for state in country.get("states"):
+                for c in state["cities"]:
+                    if country["iso2"] not in TSHCountryHelper.cities:
+                        TSHCountryHelper.cities[country["iso2"]] = {}
+                    city_name = TSHCountryHelper.remove_accents_lower(
+                        c["name"])
+                    if city_name not in TSHCountryHelper.cities[country["iso2"]]:
+                        TSHCountryHelper.cities[country["iso2"]][city_name] = state["iso2"]
+
     def LoadCountries():
         try:
-            f = open("./assets/countries+states+cities.json",
-                     'r', encoding='utf-8')
-            countries_json = orjson.loads(f.read())
-            TSHCountryHelper.countries_json = countries_json
-
-            # Setup countries - states
-            for c in countries_json:
-                try:
-                    # Load display name
-                    display_name = c.get("name")
-
-                    if c.get("translations", {}):
-                        locale = TSHLocaleHelper.programLocale
-                        if locale.replace("_", "-") in c.get("translations", {}):
-                            display_name = c.get("translations", {})[locale.replace(
-                                "_", "-")]
-                        elif re.split("-|_", locale)[0] in c.get("translations", {}):
-                            display_name = c.get("translations", {})[re.split(
-                                "-|_", locale)[0]]
-
-                    # Load display name
-                    export_name = c["name"]
-
-                    if c.get("translations", {}):
-                        locale = TSHLocaleHelper.exportLocale
-                        if locale.replace("_", "-") in c.get("translations", {}):
-                            export_name = c.get("translations", {})[locale.replace(
-                                "_", "-")]
-                        elif re.split("-|_", locale)[0] in c.get("translations", {}):
-                            export_name = c.get("translations", {})[re.split(
-                                "-|_", locale)[0]]
-
-                    ccode = c.get("iso2") if not c.get("iso2").isdigit() else "".join([
-                        word[0] for word in re.split(r'\s+|-', c.get("name"))])
-
-                    TSHCountryHelper.countries[c["iso2"]] = {
-                        "name": export_name,
-                        "display_name": display_name,
-                        "en_name": c.get("name"),
-                        "code": ccode,
-                        "latitude": c.get("latitude"),
-                        "longitude": c.get("longitude"),
-                        "states": {}
-                    }
-
-                    for s in c.get("states", []):
-                        if s.get("iso2") is None:
-                            continue
-
-                        scode = s.get("iso2")
-
-                        TSHCountryHelper.countries[c["iso2"]]["states"][s["iso2"]] = {
-                            "name": s.get("name"),
-                            "code": scode,
-                            "original_code": s.get("iso2"),
-                            "latitude": s.get("latitude"),
-                            "longitude": s.get("longitude"),
-                        }
-                except:
-                    pass
+            TSHCountryHelper.LoadCountryData()
 
             # Setup model
             TSHCountryHelper.countryModel = QStandardItemModel()
@@ -179,17 +231,6 @@ class TSHCountryHelper(QObject):
                 item.setData(
                     f'{TSHCountryHelper.countries[country_code]["display_name"]} / {TSHCountryHelper.countries[country_code]["en_name"]} ({country_code})', Qt.ItemDataRole.EditRole)
                 TSHCountryHelper.countryModel.appendRow(item)
-
-            # Setup cities - states for reverse search
-            for country in countries_json:
-                for state in country.get("states"):
-                    for c in state["cities"]:
-                        if country["iso2"] not in TSHCountryHelper.cities:
-                            TSHCountryHelper.cities[country["iso2"]] = {}
-                        city_name = TSHCountryHelper.remove_accents_lower(
-                            c["name"])
-                        if city_name not in TSHCountryHelper.cities[country["iso2"]]:
-                            TSHCountryHelper.cities[country["iso2"]][city_name] = state["iso2"]
 
             TSHCountryHelper.signals.countriesUpdated.emit()
 
@@ -225,7 +266,6 @@ class TSHCountryHelper(QObject):
                 item.setData(flag[:-4], Qt.ItemDataRole.EditRole)
                 TSHCountryHelper.countryModel.appendRow(item)
         except:
-            TSHCountryHelper.countries_json = {}
             logger.error(traceback.format_exc())
 
     def FindState(countryCode, city):

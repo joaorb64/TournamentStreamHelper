@@ -1,39 +1,29 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# Starts TournamentStreamHelper. Nothing needs to be installed: uv (the Python manager) is
+# downloaded into .tools, and it downloads Python and the packages.
 
-# The following stub makes it so that this script always runs in the directory it is located within.
-# It works on macos, and will follow symbolic links and generally will make it difficult to have
-
+# The folder this script is in, following symlinks
 SOURCE=${BASH_SOURCE[0]}
-while [ -L "$SOURCE" ]; do # resolve $SOURCE until the file is no longer a symlink
-  DIR=$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )
+while [ -L "$SOURCE" ]; do
+  DIR=$(cd -P "$(dirname "$SOURCE")" && pwd)
   SOURCE=$(readlink "$SOURCE")
-  [[ $SOURCE != /* ]] && SOURCE=$DIR/$SOURCE # if $SOURCE was a relative symlink, we need to resolve it relative to the path where the symlink file was located
+  [[ $SOURCE != /* ]] && SOURCE=$DIR/$SOURCE
 done
-DIR=$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )
+DIR=$(cd -P "$(dirname "$SOURCE")" && pwd)
+cd "$DIR" || exit 1
 
+export UV_PYTHON_INSTALL_DIR="$DIR/.tools/python"
+export UV_PYTHON_PREFERENCE=only-managed
 
-
-if ! pushd "${DIR}" >/dev/null 2>&1; then
-  echo "Couldn't enter directory ${DIR}. Quitting."
-  exit 255
+TSH_UV="$DIR/.tools/uv"
+if [ ! -x "$TSH_UV" ]; then
+  TSH_UV=$(command -v uv)
 fi
-
-# If pip isn't in the host python, it won't be in the venv. This shows up
-# for example in ubuntu system-packaged python where `python3` is installed but not
-# `python3-dev`
-echo "Checking pip version for host python... "
-if ! python3.14 -m pip --version; then
-  echo "Failed to find pip. Quitting."
-  exit 255
+if [ -z "$TSH_UV" ]; then
+  echo "Downloading uv..."
+  curl -LsSf https://astral.sh/uv/install.sh | env UV_UNMANAGED_INSTALL="$DIR/.tools" sh || exit 1
+  TSH_UV="$DIR/.tools/uv"
 fi
+export TSH_UV
 
-# Python 3.14 install instructions for Ubuntu 22.04 LTS
-#sudo add-apt-repository ppa:deadsnakes/ppa
-#sudo apt update
-#sudo apt install python3.14-dev
-
-python3.14 -m venv --upgrade-deps ./venv
-MSGPACK_PUREPYTHON=1 ./venv/bin/pip3 install -r dependencies/requirements.txt
-
-./venv/bin/python3.14 main.py
-popd "${DIR}" >/dev/null 2>&1
+exec "$TSH_UV" run --no-project scripts/launch.py "$@"

@@ -7,10 +7,12 @@ from qtpy.QtCore import *
 from .TSHAltTextHelper import generate_bsky_text, generate_youtube
 from .TSHLocaleHelper import TSHLocaleHelper
 from src.SettingsManager import SettingsManager
-from atproto import Client
-from atproto_client.models.app.bsky.embed.defs import AspectRatio
 
 def post_to_bsky(scoreboardNumber=1, image_path=None):
+    # Imported here because it takes seconds to load
+    from atproto import Client
+    from atproto_client.models.app.bsky.embed.defs import AspectRatio
+
     locale = TSHLocaleHelper.programLocale
     bsky_account = SettingsManager.Get("bsky_account", {})
     if not bsky_account or not bsky_account.get("username") or not bsky_account.get("host") or not bsky_account.get("app_password"):
