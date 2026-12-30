@@ -5,6 +5,7 @@ from qtpy.QtWidgets import *
 from qtpy.QtCore import *
 from .StateManager import StateManager
 import re
+import functools
 import traceback
 from .Helpers.TSHLocaleHelper import TSHLocaleHelper
 from .Workers import Worker
@@ -14,6 +15,33 @@ import glob
 import shutil
 
 import requests
+
+
+# Called for every character of every player widget, so results are kept until
+# the folder changes
+@functools.lru_cache(maxsize=256)
+def _list_dir_cached(path, mtime):
+    return tuple(sorted(os.listdir(path)))
+
+
+def _list_dir(path):
+    return _list_dir_cached(path, os.stat(path).st_mtime_ns)
+
+
+@functools.lru_cache(maxsize=8192)
+def _skin_files_cached(path, mtime, pattern):
+    regex = re.compile(pattern)
+    skin_files = {}
+    for f in _list_dir_cached(path, mtime):
+        match = regex.match(f)
+        if match:
+            skin_files[int(match.group(2) or 0)] = f
+    return skin_files
+
+
+def _skin_files(path, pattern):
+    """{skin number: file name} of the files in path matching pattern."""
+    return _skin_files_cached(path, os.stat(path).st_mtime_ns, pattern)
 
 
 class TSHGameAssetManagerSignals(QObject):
@@ -339,8 +367,8 @@ class TSHGameAssetManager(QObject):
                             for assetsKey in list(gameObj["assets"].keys()):
                                 asset = gameObj["assets"][assetsKey]
 
-                                files = sorted(os.listdir(
-                                    './user_data/games/'+game_dir+'/'+assetsKey))
+                                files = _list_dir(
+                                    './user_data/games/'+game_dir+'/'+assetsKey)
 
                                 pattern = re.compile(f'({asset.get("prefix", "")})({self.parent().characters[c].get("codename")})({asset.get("postfix", "")})([0-9]*)\\.([A-Za-z0-9]+)')
                                 filteredFiles = \
@@ -676,8 +704,8 @@ class TSHGameAssetManager(QObject):
                             for assetsKey in list(gameObj["assets"].keys()):
                                 asset = gameObj["assets"][assetsKey]
 
-                                files = sorted(os.listdir(
-                                    './user_data/games/'+game_dir+'/'+assetsKey))
+                                files = _list_dir(
+                                    './user_data/games/'+game_dir+'/'+assetsKey)
 
                                 pattern = re.compile(f'({asset.get("prefix", "")})({self.parent().characters[c].get("codename")})({asset.get("postfix", "")})([0-9]*)\\.([A-Za-z0-9]+)')
                                 filteredFiles = \
@@ -1542,18 +1570,7 @@ class TSHGameAssetManager(QObject):
                         "prefix", "")+characterCodename+asset.get("postfix", "")
                     pattern = f"({baseName})([0-9]*)\\.([A-Za-z0-9])"
 
-                    skinFileList = [f for f in os.listdir(
-                        assetPath) if re.match(pattern, f)]
-
-                    skinFiles = {}
-
-                    for f in skinFileList:
-                        skinId = re.search(pattern, f).group(2)
-                        if skinId == "":
-                            skinId = 0
-                        else:
-                            skinId = int(skinId)
-                        skinFiles[skinId] = f
+                    skinFiles = _skin_files(assetPath, pattern)
 
                     if len(skinFiles) > 0:
                         charFiles[assetKey] = {

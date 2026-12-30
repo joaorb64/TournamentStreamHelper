@@ -15,8 +15,16 @@ from loguru import logger
 import glob
 
 from .TSHDownloadHelper import DownloadDialog, download_file
+from .TSHThumbnailCache import cached_icon
 from ..SettingsManager import SettingsManager
 from pathlib import Path
+
+
+def _image_size(path):
+    """Size of an image, without decoding its pixels."""
+    size = QImageReader(path).size()
+    # Same as a QImage that failed to load
+    return (size.width(), size.height()) if size.isValid() else (0, 0)
 
 
 class TSHControllerHelperSignals(QObject):
@@ -171,26 +179,24 @@ class TSHControllerHelper(QObject):
                 data["simple_icon_path"] = self.controller_list[c].get("simple_icon_path")
                 data["category_icon_path"] = self.controller_list[c].get("category_icon_path")
                 if data["icon_path"]:
-                    item.setIcon(QIcon(QPixmap.fromImage(QImage(data["icon_path"])))
-                    )
-                    width, height = QImage(data["icon_path"]).width(), QImage(data["icon_path"]).height()
+                    item.setIcon(cached_icon(data["icon_path"]))
+                    width, height = _image_size(data["icon_path"])
                     data["icon_dimensions"] = {
                         "x": int(width),
                         "y": int(height)
                     }
                 else:
-                    item.setIcon(QIcon(QPixmap.fromImage(QImage('./assets/icons/cancel.svg')))
-                    )
+                    item.setIcon(QIcon('./assets/icons/cancel.svg'))
                 
                 if data["simple_icon_path"]:
-                    width, height = QImage(data["simple_icon_path"]).width(), QImage(data["simple_icon_path"]).height()
+                    width, height = _image_size(data["simple_icon_path"])
                     data["simple_icon_dimensions"] = {
                         "x": int(width),
                         "y": int(height)
                     }
 
                 if data["category_icon_path"]:
-                    width, height = QImage(data["category_icon_path"]).width(), QImage(data["category_icon_path"]).height()
+                    width, height = _image_size(data["category_icon_path"])
                     data["category_icon_dimensions"] = {
                         "x": int(width),
                         "y": int(height)
