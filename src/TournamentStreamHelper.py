@@ -143,6 +143,7 @@ from .SettingsManager import SettingsManager
 from .Helpers.TSHCountryHelper import TSHCountryHelper
 from .Helpers.TSHControllerHelper import TSHControllerHelper
 from .TSHScoreboardManager import TSHScoreboardManager
+from .TSHOutlinedField import TSHOutlinedField
 from src.TSHAssetDownloader import TSHAssetDownloader
 from src.TSHAboutWidget import TSHAboutWidget
 from .TSHScoreboardStageWidget import TSHScoreboardStageWidget
@@ -894,9 +895,12 @@ class Window(QMainWindow):
         )
 
         pre_base_layout.addLayout(base_layout)
-        hbox.addWidget(self.gameSelect)
-        hbox.addWidget(self.gameReloadBtn)
-        hbox.addWidget(self.moddedContentWidget)
+        # Outlined, so the label can sit on the border
+        self.gameSelect.setStyleSheet(
+            "QComboBox { background: transparent; border: 1px solid palette(mid); border-radius: 4px; }")
+        hbox.addWidget(TSHOutlinedField(
+            QApplication.translate("app", "Game selection"), self.gameSelect, self.gameReloadBtn))
+        hbox.addWidget(self.moddedContentWidget, alignment=Qt.AlignmentFlag.AlignBottom)
 
         self.scoreboardAmount = QSpinBox()
         self.scoreboardAmount.setMaximumWidth(100)
@@ -921,9 +925,10 @@ class Window(QMainWindow):
             QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Minimum)
         self.btLoadModifyTabName.clicked.connect(self.ChangeTab)
 
-        hbox.addWidget(label)
-        hbox.addWidget(self.scoreboardAmount)
-        hbox.addWidget(self.btLoadModifyTabName)
+        label.setMinimumHeight(self.scoreboardAmount.sizeHint().height())
+        hbox.addWidget(label, alignment=Qt.AlignmentFlag.AlignBottom)
+        hbox.addWidget(self.scoreboardAmount, alignment=Qt.AlignmentFlag.AlignBottom)
+        hbox.addWidget(self.btLoadModifyTabName, alignment=Qt.AlignmentFlag.AlignBottom)
 
         TSHScoreboardManager.instance.UpdateAmount(1)
 
@@ -1334,7 +1339,7 @@ class Window(QMainWindow):
         filePath = QLineEdit()
         fileExplorer = QPushButton(
             text=QApplication.translate("app", "Find File..."))
-        hbox.addWidget(label)
+        hbox.addWidget(label, alignment=Qt.AlignmentFlag.AlignBottom)
         hbox.addWidget(filePath)
         hbox.addWidget(fileExplorer)
         vbox.addLayout(hbox)
