@@ -182,47 +182,50 @@ class TSHPlayerDB:
                         item.setIcon(cancelIcon)
 
                         if player.get("mains") and type(player.get("mains")) == dict:
-                            if TSHGameAssetManager.instance.selectedGame.get("codename") in player.get("mains", {}).keys():
-                                playerMains = player.get(
-                                    "mains")[TSHGameAssetManager.instance.selectedGame.get("codename")]
+                            # A modded game falls back to the base game's mains, as
+                            # when the player is selected
+                            game = TSHGameAssetManager.instance.selectedGame
+                            codename = game.get("codename")
+                            playerMains = player["mains"].get(codename) or player["mains"].get(
+                                game.get("base_game_dir", codename))
 
-                                if playerMains is not None and len(playerMains) > 0:
-                                    # Must be a list of size 2 [character, skin]
-                                    playerMains = [main for main in playerMains if isinstance(
-                                        main, list) and (len(main) == 2) or (len(main) == 3)]
+                            if playerMains is not None and len(playerMains) > 0:
+                                # Must be a list of size 2 [character, skin]
+                                playerMains = [main for main in playerMains if isinstance(
+                                    main, list) and (len(main) == 2) or (len(main) == 3)]
 
-                                    # If the skin is invalid, default to 0
-                                    for main in playerMains:
-                                        while len(main) < 3:
-                                            main.append("")
-                                        skin = 0
-                                        try:
-                                            skin = int(main[1])
-                                        except:
-                                            logger.error(
-                                                f'Local DB error: Player {player.get("gamerTag")} has an invalid skin for character {main[0]}')
-                                            logger.error(traceback.format_exc())
-                                        main[1] = skin
+                                # If the skin is invalid, default to 0
+                                for main in playerMains:
+                                    while len(main) < 3:
+                                        main.append("")
+                                    skin = 0
+                                    try:
+                                        skin = int(main[1])
+                                    except:
+                                        logger.error(
+                                            f'Local DB error: Player {player.get("gamerTag")} has an invalid skin for character {main[0]}')
+                                        logger.error(traceback.format_exc())
+                                    main[1] = skin
 
-                                        # If no variant, set to none
-                                        if len(main) >=3:
-                                            variant = main[2]
-                                        else:
-                                            variant = ""
-                                        main[2] = variant
-                                        
+                                    # If no variant, set to none
+                                    if len(main) >=3:
+                                        variant = main[2]
+                                    else:
+                                        variant = ""
+                                    main[2] = variant
+                                    
 
-                                    if playerMains[0][0] in TSHGameAssetManager.instance.characters.keys():
-                                        character = playerMains[0]
+                                if playerMains[0][0] in TSHGameAssetManager.instance.characters.keys():
+                                    character = playerMains[0]
 
-                                        assets = charIcons
+                                    assets = charIcons
 
-                                        if assets == None:
-                                            assets = {}
+                                    if assets == None:
+                                        assets = {}
 
-                                        if assets.get(character[0], {}).get(int(playerMains[0][1]), None):
-                                            item.setIcon(assets.get(character[0], {}).get(
-                                                int(playerMains[0][1]), None))
+                                    if assets.get(character[0], {}).get(int(playerMains[0][1]), None):
+                                        item.setIcon(assets.get(character[0], {}).get(
+                                            int(playerMains[0][1]), None))
 
                         item.setData(player, Qt.ItemDataRole.UserRole)
 
