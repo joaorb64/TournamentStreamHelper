@@ -75,6 +75,14 @@ class TSHScoreboardStageWidget(QDockWidget):
         self.stagesCounterpick = self.findChild(QListView, "counterpickStages")
         self.stagesCounterpick.setIconSize(QSize(64, 64))
 
+        # Which pictures to use for stages, for games with more than one pack
+        self.stagePackSelect = QComboBox()
+        self.stagePackSelect.setToolTip(QApplication.translate("app", "Stage pictures"))
+        self.stagePackSelect.setVisible(False)
+        self.stagePackSelect.activated.connect(self.SelectStagePack)
+        self.findChild(QVBoxLayout, "verticalLayout_5").insertWidget(
+            1, self.stagePackSelect)
+
         self.rulesetName = self.findChild(QLineEdit, "rulesetName")
         self.rulesetName.textEdited.connect(self.ExportCurrentRuleset)
 
@@ -291,6 +299,26 @@ class TSHScoreboardStageWidget(QDockWidget):
             lambda topLeft, bottomRight: self.update_cloned_items())
         self.stagesModel.sort(0)
         self.stagesView.setModel(self.stagesModel)
+
+        self.UpdateStagePacks()
+
+    def UpdateStagePacks(self):
+        packs = TSHGameAssetManager.instance.GetStagePacks()
+        self.stagePackSelect.clear()
+        for key in sorted(packs, key=lambda key: (key != "stage_icon", key)):
+            self.stagePackSelect.addItem(packs[key].get("name") or key, key)
+        self.stagePackSelect.setCurrentIndex(self.stagePackSelect.findData(
+            TSHGameAssetManager.instance.GetStagePack()))
+        self.stagePackSelect.setVisible(len(packs) > 1)
+
+    def SelectStagePack(self, index):
+        TSHGameAssetManager.instance.SetStagePack(
+            self.stagePackSelect.itemData(index))
+
+        # Publish the new paths without SetRuleset, which restarts stage striking
+        ruleset = self.GetCurrentRuleset()
+        self.stageStrikeLogic.ruleset = ruleset
+        StateManager.Set(f"score.ruleset", vars(ruleset))
 
     def LoadRulesets(self):
         rulesetsModel = QStandardItemModel()

@@ -4,6 +4,7 @@ from qtpy.QtGui import *
 from qtpy.QtWidgets import *
 from qtpy.QtCore import *
 from .StateManager import StateManager
+from .SettingsManager import SettingsManager
 import re
 import functools
 import traceback
@@ -265,6 +266,72 @@ class TSHGameAssetManager(QObject):
 
         logger.info("Game CSS file copy complete")
 
+    def GetStagePacks(self):
+        """{folder: config} of the selected game's stage picture packs."""
+        packs = {}
+        for key, asset in self.selectedGame.get("assets", {}).items():
+            if "stage_icon" in asset.get("type", ""):
+                packs[key] = asset
+        return packs
+
+    def GetStagePack(self):
+        """Folder of the pack in use: the user's choice, else "stage_icon", else any."""
+        packs = self.GetStagePacks()
+        chosen = SettingsManager.Get(
+            f'stage_asset_pack.{self.selectedGame.get("codename")}')
+        for key in (chosen, "stage_icon"):
+            if key in packs:
+                return key
+        return next(iter(sorted(packs)), None)
+
+    def SetStagePack(self, key):
+        """Switches the stage pictures of the loaded game, without reloading it
+        (a reload would clear the ruleset being edited)."""
+        SettingsManager.Set(
+            f'stage_asset_pack.{self.selectedGame.get("codename")}', key)
+        self.ApplyStagePack(self.stagesGameDir)
+
+        paths = {stage.get("codename"): stage.get("path")
+                 for stage in self.stages.values() if stage.get("codename")}
+
+        for model in (self.stageModel, self.stageModelWithBlank):
+            for row in range(model.rowCount()):
+                item = model.item(row)
+                data = item.data(Qt.ItemDataRole.UserRole)
+                if not data or data.get("codename") not in paths:
+                    continue
+                data["path"] = paths[data.get("codename")]
+                item.setData(data, Qt.ItemDataRole.UserRole)
+                worker = Worker(self.LoadStageImage, *[data, item])
+                worker.signals.result.connect(self.LoadStageImageComplete)
+                self.threadpool.start(worker)
+
+        StateManager.Set("game.stages", {
+            v.get("codename"): v
+            for v in self.stages.values()
+            if v.get("codename")
+        })
+
+    def ApplyStagePack(self, game_dir):
+        """Points each stage to its picture. A stage missing from the chosen
+        pack falls back to the other packs."""
+        self.stagesGameDir = game_dir
+        packs = self.GetStagePacks()
+        chosen = self.GetStagePack()
+        order = sorted(packs, key=lambda key: (key != chosen, key != "stage_icon", key))
+
+        for stage in self.stages.values():
+            stage.pop("path", None)
+
+            candidates = [
+                './user_data/games/' + game_dir + '/' + key + '/' + packs[key].get("prefix", "")
+                + stage.get("codename", "") + packs[key].get("postfix", "") + ".png"
+                for key in order
+            ]
+            if candidates:
+                stage["path"] = next(
+                    (path for path in candidates if os.path.exists(path)), candidates[0])
+
     def LoadGameAssets(self, game: int = 0, async_mode=True, mods_active=False, mods_reload_mode=False):
         class AssetsLoaderThread(QThread):
             def __init__(self, parent=...) -> None:
@@ -438,26 +505,9 @@ class TSHGameAssetManager(QObject):
                         self.parent().biggestCompletePack = assetsKey
                         logger.info("Biggest complete assets: " + assetsKey)
 
-                        # Get stage icon
-                        assetsKey = None
-
-                        for asset in list(gameObj.get("assets", {}).keys()):
-                            if "stage_icon" in gameObj["assets"][asset].get("type", ""):
-                                assetsKey = asset
-                                break
-
+                        # Stage pictures, from the pack chosen for this game
                         self.parent().stages = gameObj.get("stage_to_codename", {})
-
-                        if assetsKey:
-                            assetsObj = gameObj.get(
-                                "assets", {}).get(assetsKey)
-                            files = sorted(os.listdir(
-                                './user_data/games/'+game_dir+'/'+assetsKey))
-
-                            for stage in self.parent().stages:
-                                self.parent().stages[stage]["path"] = './user_data/games/'+game_dir+'/'+assetsKey+'/'+assetsObj.get(
-                                    "prefix", "")+self.parent().stages[stage].get("codename", "")+assetsObj.get("postfix", "")+".png"
-
+                        self.parent().ApplyStagePack(game_dir)
                         for s in self.parent().stages.keys():
                             self.parent().stages[s]["name"] = s
 
@@ -775,26 +825,9 @@ class TSHGameAssetManager(QObject):
                         self.parent.biggestCompletePack = assetsKey
                         logger.info("Biggest complete assets: " + assetsKey)
 
-                        # Get stage icon
-                        assetsKey = None
-
-                        for asset in list(gameObj.get("assets", {}).keys()):
-                            if "stage_icon" in gameObj["assets"][asset].get("type", ""):
-                                assetsKey = asset
-                                break
-
+                        # Stage pictures, from the pack chosen for this game
                         self.parent.stages = gameObj.get("stage_to_codename", {})
-
-                        if assetsKey:
-                            assetsObj = gameObj.get(
-                                "assets", {}).get(assetsKey)
-                            files = sorted(os.listdir(
-                                './user_data/games/'+game_dir+'/'+assetsKey))
-
-                            for stage in self.parent.stages:
-                                self.parent.stages[stage]["path"] = './user_data/games/'+game_dir+'/'+assetsKey+'/'+assetsObj.get(
-                                    "prefix", "")+self.parent.stages[stage].get("codename", "")+assetsObj.get("postfix", "")+".png"
-
+                        self.parent.ApplyStagePack(game_dir)
                         for s in self.parent.stages.keys():
                             self.parent.stages[s]["name"] = s
 
