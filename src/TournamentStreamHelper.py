@@ -142,6 +142,7 @@ from .SettingsManager import SettingsManager
 from .Helpers.TSHCountryHelper import TSHCountryHelper
 from .Helpers.TSHControllerHelper import TSHControllerHelper
 from .TSHScoreboardManager import TSHScoreboardManager
+from .TSHOutlinedField import TSHOutlinedField
 from .Helpers.TSHMemoryHelper import trim as trim_memory
 from src.TSHAssetDownloader import TSHAssetDownloader
 from src.TSHAboutWidget import TSHAboutWidget
@@ -396,13 +397,21 @@ class Window(QMainWindow):
 
         group_box = QWidget()
         group_box.setLayout(QVBoxLayout())
+        group_box.layout().setContentsMargins(0, 0, 0, 0)
+        group_box.layout().setSpacing(4)
         group_box.setSizePolicy(
             QSizePolicy.Minimum, QSizePolicy.Maximum)
         base_layout.layout().addWidget(group_box)
 
+        # First row: everything that loads tournament data
+        tournamentRow = QHBoxLayout()
+        tournamentRow.setSpacing(10)
+        group_box.layout().addLayout(tournamentRow)
+
         # Set tournament
         hbox = QHBoxLayout()
-        group_box.layout().addLayout(hbox)
+        hbox.setSpacing(2)
+        tournamentRow.addLayout(hbox, stretch=1)
 
         self.setTournamentBt = QPushButton(
             QApplication.translate("app", "Set tournament"))
@@ -422,10 +431,11 @@ class Window(QMainWindow):
         # Follow startgg user
         if not SettingsManager.Get("general.hide_track_player", False):
             hbox = QHBoxLayout()
-            group_box.layout().addLayout(hbox)
+            hbox.setSpacing(2)
+            tournamentRow.addLayout(hbox, stretch=1)
 
             self.btLoadPlayerSet = QPushButton(
-                QApplication.translate("app", "Load tournament and sets from StartGG user"))
+                QApplication.translate("app", "Load from StartGG user"))
             self.btLoadPlayerSet.setIcon(QIcon("./assets/icons/startgg.svg"))
             self.btLoadPlayerSet.clicked.connect(self.LoadUserSetClicked)
             self.btLoadPlayerSet.setIcon(QIcon("./assets/icons/startgg.svg"))
@@ -448,13 +458,11 @@ class Window(QMainWindow):
             self.UpdateUserSetButton()
         
         # Completed Sets Feature
-        hbox = QHBoxLayout()
-        group_box.layout().addLayout(hbox)
         self.btPullCompletedSets = QPushButton(
-            QApplication.translate("app", "Pull Latest Completed Sets from StartGG"))
+            QApplication.translate("app", "Pull completed sets"))
         self.btPullCompletedSets.setIcon(QIcon("./assets/icons/startgg.svg"))
         self.btPullCompletedSets.clicked.connect(TSHTournamentDataProvider.instance.GetCompletedSets)
-        hbox.addWidget(self.btPullCompletedSets)
+        tournamentRow.addWidget(self.btPullCompletedSets, stretch=1)
         # label_margin = " "*18
         # label = QLabel(
         #     label_margin + QApplication.translate("app", "Time until Completed Sets refresh:") + " ")
@@ -797,9 +805,12 @@ class Window(QMainWindow):
         QTimer.singleShot(10000, trim_memory)
 
         pre_base_layout.addLayout(base_layout)
-        hbox.addWidget(self.gameSelect)
-        hbox.addWidget(self.gameReloadBtn)
-        hbox.addWidget(self.moddedContentWidget)
+        # Outlined, so the label can sit on the border
+        self.gameSelect.setStyleSheet(
+            "QComboBox { background: transparent; border: 1px solid palette(mid); border-radius: 4px; }")
+        hbox.addWidget(TSHOutlinedField(
+            QApplication.translate("app", "Game selection"), self.gameSelect, self.gameReloadBtn))
+        hbox.addWidget(self.moddedContentWidget, alignment=Qt.AlignmentFlag.AlignBottom)
 
         self.scoreboardAmount = QSpinBox()
         self.scoreboardAmount.setMaximumWidth(100)
@@ -824,9 +835,10 @@ class Window(QMainWindow):
             QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Minimum)
         self.btLoadModifyTabName.clicked.connect(self.ChangeTab)
 
-        hbox.addWidget(label)
-        hbox.addWidget(self.scoreboardAmount)
-        hbox.addWidget(self.btLoadModifyTabName)
+        label.setMinimumHeight(self.scoreboardAmount.sizeHint().height())
+        hbox.addWidget(label, alignment=Qt.AlignmentFlag.AlignBottom)
+        hbox.addWidget(self.scoreboardAmount, alignment=Qt.AlignmentFlag.AlignBottom)
+        hbox.addWidget(self.btLoadModifyTabName, alignment=Qt.AlignmentFlag.AlignBottom)
 
         TSHScoreboardManager.instance.UpdateAmount(1)
 
@@ -899,11 +911,14 @@ class Window(QMainWindow):
     def UpdateUserSetButton(self):
         provider_name, user_value = self._resolve_user_set_provider()
         if provider_name == "ParryGG":
-            label = QApplication.translate("app", "Load tournament and sets from ParryGG user")
+            label = QApplication.translate("app", "Load from ParryGG user")
+            tooltip = QApplication.translate("app", "Load tournament and sets from ParryGG user")
             self.btLoadPlayerSet.setIcon(QIcon("./assets/icons/parrygg.png"))
         else:
-            label = QApplication.translate("app", "Load tournament and sets from StartGG user")
+            label = QApplication.translate("app", "Load from StartGG user")
+            tooltip = QApplication.translate("app", "Load tournament and sets from StartGG user")
             self.btLoadPlayerSet.setIcon(QIcon("./assets/icons/startgg.svg"))
+        self.btLoadPlayerSet.setToolTip(tooltip)
         if user_value:
             self.btLoadPlayerSet.setText(
                 label + " "
@@ -922,16 +937,14 @@ class Window(QMainWindow):
         # Both providers implement GetCompletedSets — enable for either.
         self.btPullCompletedSets.setEnabled(provider_name in ("StartGG", "ParryGG"))
 
-        if provider_name == "StartGG":
-            self.btPullCompletedSets.setText(
-                QApplication.translate("app", "Pull Latest Completed Sets from StartGG"))
-            self.btPullCompletedSets.setIcon(QIcon("./assets/icons/startgg.svg"))
-        elif provider_name == "ParryGG":
-            self.btPullCompletedSets.setText(
+        self.btPullCompletedSets.setText(
+            QApplication.translate("app", "Pull completed sets"))
+        if provider_name == "ParryGG":
+            self.btPullCompletedSets.setToolTip(
                 QApplication.translate("app", "Pull Latest Completed Sets from ParryGG"))
             self.btPullCompletedSets.setIcon(QIcon("./assets/icons/parrygg.png"))
         else:
-            self.btPullCompletedSets.setText(
+            self.btPullCompletedSets.setToolTip(
                 QApplication.translate("app", "Pull Latest Completed Sets from StartGG"))
             self.btPullCompletedSets.setIcon(QIcon("./assets/icons/startgg.svg"))
 
@@ -1188,7 +1201,7 @@ class Window(QMainWindow):
         filePath = QLineEdit()
         fileExplorer = QPushButton(
             text=QApplication.translate("app", "Find File..."))
-        hbox.addWidget(label)
+        hbox.addWidget(label, alignment=Qt.AlignmentFlag.AlignBottom)
         hbox.addWidget(filePath)
         hbox.addWidget(fileExplorer)
         vbox.addLayout(hbox)

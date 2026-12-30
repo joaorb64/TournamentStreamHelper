@@ -52,6 +52,7 @@ class TSHIndividualGameTracker(QWidget):
 
         stageWidget = QWidget()
         stageLayout = QHBoxLayout()
+        stageLayout.setContentsMargins(0, 0, 0, 0)
 
         gameLabel = QLabel()
         gameLabel.setText(QApplication.translate("app", "Game {0}").format(index + 1))
@@ -136,6 +137,7 @@ class TSHIndividualGameTracker(QWidget):
         self._layout.removeWidget(self.stage_order_list_widget)
         self.stage_widget_list = []
         self.stage_order_list_layout = QVBoxLayout()
+        self.stage_order_list_layout.setSpacing(4)
         self.stage_order_list_widget = QWidget()
         self.stage_order_list_widget.setLayout(self.stage_order_list_layout)
         StateManager.Set(f"score.{self.scoreboard_number}.stages", {})
